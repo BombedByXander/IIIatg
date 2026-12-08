@@ -1,9 +1,20 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>re3 web port</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>GTA III</title>
 <style>
+	:root {
+		--fg: #e6e6e6;
+		--dim: #8c8c8c;
+		--faint: #4a4a4a;
+		--line: #262626;
+		--mono: ui-monospace, "SF Mono", Consolas, Menlo, monospace;
+		--sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	}
+	* { box-sizing: border-box; }
 	html, body {
 		margin: 0;
 		padding: 0;
@@ -11,6 +22,8 @@
 		height: 100%;
 		overflow: hidden;
 		background: #000;
+		color: var(--fg);
+		font-family: var(--sans);
 	}
 	#canvas {
 		display: block;
@@ -19,99 +32,181 @@
 		outline: none;
 		touch-action: none;
 	}
-	#crashOverlay {
-		display: none;
-		position: fixed;
-		inset: 0;
-		z-index: 1000;
-		background: rgba(20, 0, 0, 0.95);
-		color: #ff6b6b;
-		font-family: "Consolas", "Menlo", monospace;
-		padding: 24px;
-		box-sizing: border-box;
-		overflow: auto;
-	}
-	#crashOverlay h1 {
-		color: #ff3b3b;
-		font-size: 20px;
-		margin: 0 0 8px 0;
-	}
-	#crashOverlay p {
-		color: #ddd;
-		margin: 0 0 16px 0;
-		font-size: 13px;
-	}
-	#crashOverlay pre {
-		white-space: pre-wrap;
-		word-break: break-word;
-		font-size: 12px;
-		line-height: 1.4;
-		color: #eee;
-		background: rgba(255, 255, 255, 0.05);
-		padding: 12px;
-		border-radius: 4px;
-	}
+
+	/* ---------- Loading ---------- */
 	#loadingOverlay {
 		position: fixed;
 		inset: 0;
 		z-index: 900;
 		background: #000;
-		color: #ccc;
-		font-family: "Consolas", "Menlo", monospace;
 		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
+		align-items: flex-end;
+		padding: 0 clamp(24px, 6vw, 80px) clamp(40px, 9vh, 96px);
+		transition: opacity 0.4s linear;
+	}
+	#loadingOverlay.done { opacity: 0; pointer-events: none; }
+	.load { width: min(520px, 100%); }
+	.load h1 {
+		margin: 0 0 28px;
+		font-size: 15px;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--fg);
+	}
+	.track {
+		position: relative;
+		height: 2px;
+		background: var(--line);
+		overflow: hidden;
+	}
+	#loadingFill {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 0;
+		background: var(--fg);
+	}
+	.track.indeterminate #loadingFill {
+		width: 22%;
+		animation: sweep 1.6s linear infinite;
+	}
+	@keyframes sweep {
+		from { transform: translateX(-100%); }
+		to   { transform: translateX(460%); }
+	}
+	.row {
+		display: flex;
+		justify-content: space-between;
 		gap: 16px;
-		text-align: center;
-		padding: 24px;
-		box-sizing: border-box;
+		margin-top: 12px;
+		font: 12px/1.4 var(--mono);
+		color: var(--dim);
 	}
-	#loadingOverlay .spinner {
-		width: 40px;
-		height: 40px;
-		border-radius: 50%;
-		border: 4px solid #333;
-		border-top-color: #6bb0ff;
-		animation: loadingSpin 0.8s linear infinite;
-	}
-	@keyframes loadingSpin { to { transform: rotate(360deg); } }
 	#loadingStatus {
-		font-size: 14px;
-		color: #eee;
-		max-width: 90vw;
-		word-break: break-word;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
+	#loadingPct { font-variant-numeric: tabular-nums; color: var(--fg); }
 	#loadingHint {
+		margin: 22px 0 0;
 		font-size: 12px;
-		color: #888;
+		line-height: 1.6;
+		color: var(--faint);
+	}
+
+	/* ---------- Crash ---------- */
+	#crashOverlay {
+		display: none;
+		position: fixed;
+		inset: 0;
+		z-index: 1000;
+		padding: clamp(16px, 4vw, 48px);
+		overflow: auto;
+		background: #0b0b0b;
+	}
+	.crash { width: min(900px, 100%); margin: 0 auto; }
+	#crashOverlay h1 {
+		margin: 0 0 6px;
+		font-size: 18px;
+		font-weight: 600;
+		color: #fff;
+	}
+	#crashOverlay p {
+		margin: 0 0 16px;
+		font-size: 13px;
+		line-height: 1.5;
+		color: var(--dim);
+	}
+	.actions { display: flex; gap: 8px; margin-bottom: 16px; }
+	.btn {
+		appearance: none;
+		font: 13px var(--sans);
+		color: var(--fg);
+		background: transparent;
+		border: 1px solid #3a3a3a;
+		border-radius: 2px;
+		padding: 7px 14px;
+		cursor: pointer;
+	}
+	.btn:hover { background: #1a1a1a; border-color: #5a5a5a; }
+	.btn:focus-visible { outline: 1px solid #fff; outline-offset: 2px; }
+	#crashDetail {
+		margin: 0;
+		padding: 14px;
+		max-height: 62vh;
+		overflow: auto;
+		white-space: pre-wrap;
+		word-break: break-word;
+		font: 12px/1.5 var(--mono);
+		color: #cfcfcf;
+		background: #000;
+		border: 1px solid var(--line);
 	}
 </style>
 </head>
 <body>
-<canvas id="canvas"></canvas>
-<div id="loadingOverlay">
-	<div class="spinner"></div>
-	<div id="loadingStatus">Starting up...</div>
-	<div id="loadingHint">First load can take a few minutes (~860MB of game assets) - this is not frozen, keep this tab open.</div>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+
+<div id="loadingOverlay" role="status" aria-live="polite">
+	<div class="load">
+		<h1>GTA III</h1>
+		<div class="track indeterminate" id="loadingBar"><div id="loadingFill"></div></div>
+		<div class="row">
+			<span id="loadingStatus">Starting up...</span>
+			<span id="loadingPct"></span>
+		</div>
+		<p id="loadingHint">First load can take a few minutes (~860 MB of game assets). This is not frozen - keep this tab open.</p>
+	</div>
 </div>
-<div id="crashOverlay">
-	<h1 id="crashTitle">The game has crashed</h1>
-	<p>Please screenshot or copy this and report it. Reload the page to try again.</p>
-	<pre id="crashDetail"></pre>
+
+<div id="crashOverlay" role="alertdialog" aria-labelledby="crashTitle">
+	<div class="crash">
+		<h1 id="crashTitle">The game has crashed</h1>
+		<p>Please screenshot or copy this and report it. Reload the page to try again.</p>
+		<div class="actions">
+			<button class="btn" id="crashReload" type="button">Reload</button>
+			<button class="btn" id="crashCopy" type="button">Copy report</button>
+		</div>
+		<pre id="crashDetail"></pre>
+	</div>
 </div>
+
 <script>
 	// Distinguishes "still loading" from "crashed" - without this, a slow ~860MB asset
 	// preload and a silent crash looked identical to the user. Shown by default, hidden only
 	// once the game reaches "Initialise: end" (see updateLoadingStatus below and Game.cpp's
-	// STEP macro). The crash overlay (above) takes over on top of this if something goes wrong
+	// STEP macro). The crash overlay takes over on top of this if something goes wrong
 	// mid-load instead of this ever silently disappearing.
 	function updateLoadingStatus(s) {
 		var el = document.getElementById('loadingStatus');
 		if (el) el.textContent = s;
+
+		// Emscripten reports download progress as "Downloading data... (done/total)".
+		var m = /\((\d+)\s*\/\s*(\d+)\)/.exec(s);
+		var bar = document.getElementById('loadingBar');
+		var fill = document.getElementById('loadingFill');
+		var pct = document.getElementById('loadingPct');
+		if (m && Number(m[2]) > 0) {
+			var p = Math.max(0, Math.min(100, (Number(m[1]) / Number(m[2])) * 100));
+			bar.classList.remove('indeterminate');
+			fill.style.width = p.toFixed(1) + '%';
+			pct.textContent = p.toFixed(0) + '%';
+		} else if (/^(Running|Initialise)/.test(s)) {
+			bar.classList.add('indeterminate');
+			fill.style.width = '';
+			pct.textContent = '';
+		}
+
 		if (s === 'Initialise: end') {
 			var overlay = document.getElementById('loadingOverlay');
-			if (overlay) overlay.style.display = 'none';
+			if (overlay) {
+				overlay.classList.add('done');
+				setTimeout(function () { overlay.style.display = 'none'; }, 450);
+			}
+			var c = document.getElementById('canvas');
+			if (c) c.focus();
 		}
 	}
 </script>
@@ -135,6 +230,28 @@
 			detail + '\n\n--- recent log ---\n' + recentLog.join('\n');
 		document.getElementById('crashOverlay').style.display = 'block';
 	}
+
+	document.getElementById('crashReload').addEventListener('click', function () {
+		location.reload();
+	});
+	document.getElementById('crashCopy').addEventListener('click', function () {
+		var btn = this;
+		var text = document.getElementById('crashDetail').textContent;
+		var done = function () {
+			btn.textContent = 'Copied';
+			setTimeout(function () { btn.textContent = 'Copy report'; }, 1500);
+		};
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).then(done, function () {});
+		} else {
+			var ta = document.createElement('textarea');
+			ta.value = text;
+			document.body.appendChild(ta);
+			ta.select();
+			try { document.execCommand('copy'); done(); } catch (e) {}
+			document.body.removeChild(ta);
+		}
+	});
 
 	var Module = {
 		canvas: document.getElementById('canvas'),
